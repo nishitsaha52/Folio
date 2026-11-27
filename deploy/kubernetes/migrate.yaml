@@ -1,0 +1,99 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: folio-migrate
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: folio
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: folio
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: wisdom
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Do not set fsGroup on a claim shared with other applications.
+        # Only create/chown these dedicated directories, never the claim root.
+        - name: prepare-folio-directories
+          image: docagent:local
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os
+              from pathlib import Path
+              for relative in ("folio", "folio/api", "folio/worker", "folio/scheduler"):
+                  path = Path("/volume") / relative
+                  if path.is_symlink():
+                      raise SystemExit("Refusing symlink in Folio volume directories")
+                  path.mkdir(exist_ok=True)
+                  os.chown(path, 10001, 10001)
+                  path.chmod(0o700)
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            runAsGroup: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, FOWNER, DAC_OVERRIDE]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /volume
+      containers:
+        - name: migrate
+          image: docagent:local
+          imagePullPolicy: Never
+          command: [docagent, init-db]
+          envFrom:
+            - secretRef:
+                name: folio-secrets
+            # These deployment settings take precedence over the source env.
+            - configMapRef:
+                name: folio-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: folio/api
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: wisdom-pvc

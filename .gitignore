@@ -1,5 +1,6 @@
 .env
 .env.compose*
+/deploy/kubernetes/secret.yaml
 .venv/
 .data/
 __pycache__/
