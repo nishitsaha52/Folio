@@ -63,11 +63,26 @@ def main():
     parser.add_argument("--base-path", type=base_path, default="")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
-    with tempfile.TemporaryFile() as context:
-        build_context(root, context)
+    with tempfile.TemporaryDirectory(prefix="folio-build-") as context_dir:
+        with tempfile.TemporaryFile() as context:
+            build_context(root, context)
+
+            # Extract the filtered source archive onto the Linux filesystem.
+            # Avoid Docker stdin archive-detection differences across runners.
+            with tarfile.open(fileobj=context, mode="r:*") as archive:
+                archive.extractall(path=context_dir, filter="data")
+
+        dockerfile = Path(context_dir) / "Dockerfile"
+
         subprocess.run(
-            ["docker", "build", "--build-arg", "DOCAGENT_BASE_PATH=" + args.base_path,
-             "-t", args.tag, "-"], stdin=context, check=True,
+            [
+                "docker", "build",
+                "--file", str(dockerfile),
+                "--build-arg", "DOCAGENT_BASE_PATH=" + args.base_path,
+                "--tag", args.tag,
+                context_dir,
+            ],
+            check=True,
         )
     # Do not import an old image after a failed build or a mismatched base path.
     subprocess.run(
