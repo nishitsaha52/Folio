@@ -31,6 +31,114 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+  validate-image:
+    name: Build and validate Folio image
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCAGENT_BASE_PATH: /folio
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and validate Folio image
+        run: |
+          python3 scripts/build-image.py \
+            --base-path "$DOCAGENT_BASE_PATH" \
+            --tag "folio:sha-$GITHUB_SHA"
+  publish-image:
+    name: Build and publish Folio image
+
+    needs:
+      - backend
+      - frontend
+      - services
+
+    if: >
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      IMAGE_NAME: ghcr.io/nishitsaha52/folio
+      DOCAGENT_BASE_PATH: /folio
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build and validate Folio image
+        run: |
+          python3 scripts/build-image.py \
+            --base-path "$DOCAGENT_BASE_PATH" \
+            --tag "$IMAGE_NAME:sha-$GITHUB_SHA"
+
+      - name: Authenticate to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+            --username "$GITHUB_ACTOR" \
+            --password-stdin
+
+      - name: Publish Folio image
+        run: |
+          docker push "$IMAGE_NAME:sha-$GITHUB_SHA"
+
+      - name: Verify published image digest
+        id: image
+        run: |
+          IMAGE="$IMAGE_NAME:sha-$GITHUB_SHA"
+
+          IMAGE_REF=$(docker image inspect "$IMAGE" \
+            --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+            | grep "^${IMAGE_NAME}@sha256:")
+
+          test -n "$IMAGE_REF"
+
+          echo "reference=$IMAGE_REF" >> "$GITHUB_OUTPUT"
+
+          docker buildx imagetools inspect "$IMAGE_REF"
+
+      - name: Generate release summary
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.reference }}
+        run: |
+          {
+            echo "## Folio Container Release"
+            echo ""
+            echo "| Property | Value |"
+            echo "| --- | --- |"
+            echo "| Commit | $GITHUB_SHA |"
+            echo "| Image | $IMAGE_NAME:sha-$GITHUB_SHA |"
+            echo "| Immutable reference | $IMAGE_REF |"
+            echo "| Base path | $DOCAGENT_BASE_PATH |"
+            echo "| Architecture | linux/amd64 |"
+            echo "| Status | Published |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Logout from GHCR
+        if: always()
+        run: docker logout ghcr.io
   services:
     runs-on: ubuntu-latest
     services:
