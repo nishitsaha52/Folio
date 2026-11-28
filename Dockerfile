@@ -8,9 +8,12 @@ ENV DOCAGENT_BASE_PATH=${DOCAGENT_BASE_PATH}
 RUN npm run build
 
 FROM python:3.12-slim-bookworm
-RUN apt-get update && apt-get install -y --no-install-recommends graphviz fonts-dejavu-core \
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends graphviz fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir uv==0.9.18
+    && python -m pip install --no-cache-dir --upgrade pip==26.2.0 \
+    && python -m pip install --no-cache-dir uv==0.13.4
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY backend/ backend/
