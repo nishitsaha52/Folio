@@ -1,7 +1,10 @@
 # Reuse pgvector, redis and minio on the existing infra-shared network.
 # Generate .env.compose first: docagent compose-env
 x-application: &application
-  build: .
+  build:
+    context: .
+    args:
+      DOCAGENT_BASE_PATH: ${DOCAGENT_BASE_PATH:-}
   image: docagent:local
   env_file:
     - path: .env
@@ -13,6 +16,7 @@ x-application: &application
     DOCAGENT_JOB_BACKEND: celery
     DOCAGENT_REDIS_BACKEND: real
     DOCAGENT_PUBLIC_URL: ${DOCAGENT_PUBLIC_URL:-http://localhost:8000}
+    DOCAGENT_BASE_PATH: ${DOCAGENT_BASE_PATH:-}
     DOCAGENT_TEST_EXECUTION_ENABLED: "false"
   networks:
     - infrastructure

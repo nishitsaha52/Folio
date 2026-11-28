@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import type { Job, Session } from "../types";
+import { appUrl } from "../paths";
 export type AppPage = "workspace" | "configure" | "report";
 export function AppShell({
   page,
@@ -130,7 +131,7 @@ export function AppShell({
             <span className="live-dot" />{" "}
             {session?.login ? "GitHub connected" : "Local workspace"}
             <a
-              href="/docs"
+              href={appUrl("docs")}
               target="_blank"
               rel="noreferrer"
               aria-label="API documentation"

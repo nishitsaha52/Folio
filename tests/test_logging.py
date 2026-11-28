@@ -52,10 +52,14 @@ def test_debug_logs_application_without_enabling_sdk_request_logging(caplog):
 
 
 @pytest.mark.parametrize("override, expected", [(None, "warning"), ("DEBUG", "debug")])
-def test_serve_passes_effective_level_and_keeps_access_logs_disabled(isolated, monkeypatch, override, expected):
+@pytest.mark.parametrize("prefix", ["", "/folio"])
+def test_serve_passes_effective_level_and_keeps_access_logs_disabled(
+    isolated, monkeypatch, override, expected, prefix,
+):
     import uvicorn
 
     monkeypatch.setenv("DOCAGENT_LOG_LEVEL", "WARNING")
+    monkeypatch.setenv("DOCAGENT_BASE_PATH", prefix)
     settings.cache_clear()
     calls = []
     monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: calls.append((args, kwargs)))
@@ -65,7 +69,8 @@ def test_serve_passes_effective_level_and_keeps_access_logs_disabled(isolated, m
     monkeypatch.setattr(sys, "argv", arguments)
     main()
     assert calls == [(("docagent.api:app",), {"host": "0.0.0.0", "port": 8123,
-                                           "log_level": expected, "access_log": False})]
+                                           "log_level": expected, "access_log": False,
+                                           "root_path": prefix})]
     # The application lifespan must see the same override as the server.
     assert settings().log_level.lower() == expected
 

@@ -8,8 +8,9 @@ metadata:
 data:
   DOCAGENT_ENV: "production"
   # Browser origin only: the current CSRF check does not accept a URL path.
-  # This setting does not enable deployment under the /folio/ prefix.
   DOCAGENT_PUBLIC_URL: "https://wisdom-dev.local"
+  # Must match the frontend Docker build argument.
+  DOCAGENT_BASE_PATH: "/folio"
   DOCAGENT_ALLOWED_HOSTS: "wisdom-dev.local,localhost,127.0.0.1,folio-api,folio-api.default,folio-api.default.svc,folio-api.default.svc.cluster.local"
   DOCAGENT_LOG_LEVEL: "INFO"
   DOCAGENT_DATA_DIR: "/data"

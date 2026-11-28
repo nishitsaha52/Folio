@@ -6,14 +6,16 @@ with the browser origin `https://wisdom-dev.local` for the single node named
 `wisdom`; applying them is a separate
 step from preparing the files.
 
-`DOCAGENT_PUBLIC_URL` is the browser origin, without `/folio`: the current CSRF
-check compares it directly with the HTTP Origin header. This variable does not
-add subpath support. The current frontend uses root `/api`, `/assets` and favicon
-URLs, and GitHub OAuth uses `/api/auth/github/callback` with a redirect to `/`.
-Serving the complete app under `/folio/` still requires application path changes
-or explicit proxy routes for those root URLs. Register
-`https://wisdom-dev.local/api/auth/github/callback` for the current OAuth code.
-For local HTTP port forwarding instead, select development mode and set
+`DOCAGENT_PUBLIC_URL` is the browser origin, without `/folio`: the CSRF check
+compares it directly with the HTTP Origin header. `DOCAGENT_BASE_PATH=/folio`
+configures the application prefix separately. Build the frontend with the same
+Docker build argument; changing the ConfigMap alone cannot rewrite bundled asset
+URLs. Frontend assets, API requests, downloads, documentation and OAuth links then
+use `/folio/`. The backend configures the server root path for a proxy that strips
+that prefix. Register
+`https://wisdom-dev.local/folio/api/auth/github/callback` with GitHub OAuth.
+For local HTTP port forwarding instead, select development mode, clear
+`DOCAGENT_BASE_PATH`, rebuild with an empty base-path argument, and set
 `DOCAGENT_PUBLIC_URL` to `http://localhost:8001`.
 
 The React frontend is included in `docagent:local`. The claim and namespace are
@@ -75,8 +77,9 @@ set -euo pipefail
 # 1. Capture the current configuration BEFORE stopping the Compose API.
 python3 deploy/kubernetes/prepare-secret.py
 
-# 2. Import the existing Docker image into Kubernetes' containerd image store.
+# 2. Build the frontend for /folio/ and import the image into containerd.
 # Run as root, or prefix ctr with sudo. This is not Docker's containerd socket.
+python3 scripts/build-image.py --base-path /folio --tag docagent:local
 docker save docagent:local | ctr --address /run/containerd/containerd.sock --namespace k8s.io images import -
 
 # 3. Stop only the Folio Compose processes; keep infrastructure and volumes.
@@ -150,6 +153,36 @@ preserve the running Compose container's values. Preserve the existing encryptio
 key. Restart the API, worker and scheduler after changing their environment.
 
 ## Updating the image or configuration
+
+For an existing deployment, this base-path change needs a rebuilt image as well
+as the ConfigMap. It does not change the database schema. From the updated project
+root on `wisdom`, run:
+
+```bash
+bash <<'SH'
+set -euo pipefail
+python3 scripts/build-image.py --base-path /folio --tag docagent:local
+docker save docagent:local | ctr --address /run/containerd/containerd.sock --namespace k8s.io images import -
+kubectl -n default apply -f deploy/kubernetes/configmap.yaml
+kubectl -n default rollout restart deployment/folio-api deployment/folio-worker deployment/folio-scheduler
+kubectl -n default rollout status deployment/folio-api --timeout=300s
+SH
+```
+
+The build helper creates an explicit source archive and passes it to Docker via
+stdin. This avoids the WSL `/mnt/c` error `failed to xattr .pytest_cache: permission
+denied`, even when the cache is already in `.dockerignore`. It does not traverse
+root caches, virtual environments, `.env` or private deployment Secrets. It includes
+current source files, including uncommitted changes. After building, it runs the
+image without network access to check the JavaScript, CSS and favicon base paths.
+The shell block stops on a failed build, verification or import before restarting
+Kubernetes workloads.
+
+Keep the existing proxy `rewrite ^/folio/(.*)$ /$1 break;` before
+`proxy_pass http://host.docker.internal:8000;`. No root `/assets` or `/api` proxy
+locations are needed. Verify the refreshed `/folio/` HTML requests
+`/folio/assets/...` and `/folio/favicon.svg`, with CSS and JavaScript MIME types
+on the asset responses. Keep the previously synchronized Secret unchanged.
 
 Use a versioned image tag for repeatable upgrades. Import it into containerd and
 update every image reference in both manifest files, including the migration init

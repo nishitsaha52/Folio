@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
+import { appUrl } from "../paths";
 import type { Case, Job, Requirement, Session } from "../types";
 import { useReportArtifacts } from "../hooks/useReportArtifacts";
 import { AccessPanel } from "./AccessPanel";
@@ -38,7 +39,7 @@ export function Report({
   const analysis = job.analysis,
     state = job.workflow;
   const download = (path = "", version = job.version) =>
-    `/api/jobs/${job.id}/download?${new URLSearchParams({ path, version: String(version) })}`;
+    `${appUrl(`api/jobs/${job.id}/download`)}?${new URLSearchParams({ path, version: String(version) })}`;
 
   async function mutate(path: string, body: unknown, method = "POST") {
     try {

@@ -269,9 +269,10 @@ def create_app():
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         )
-        if request.url.path in {"/docs", "/redoc"}:
+        root_path = request.scope.get("root_path", "")
+        if request.url.path in {"/docs", "/redoc", root_path + "/docs", root_path + "/redoc"}:
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https://fastapi.tiangolo.com; object-src 'none'; frame-ancestors 'none'"
             )
@@ -364,7 +365,7 @@ def create_app():
         db.commit()
         params = {
             "client_id": cfg.github_client_id,
-            "redirect_uri": cfg.public_url + "/api/auth/github/callback",
+            "redirect_uri": cfg.public_app_url + "/api/auth/github/callback",
             "scope": cfg.github_oauth_scopes,
             "state": user.oauth_state,
             "code_challenge": challenge,
@@ -393,7 +394,7 @@ def create_app():
                     "client_id": cfg.github_client_id,
                     "client_secret": cfg.github_client_secret.get_secret_value(),
                     "code": code,
-                    "redirect_uri": cfg.public_url + "/api/auth/github/callback",
+                    "redirect_uri": cfg.public_app_url + "/api/auth/github/callback",
                     "code_verifier": verifier,
                 },
                 timeout=30,
@@ -405,7 +406,7 @@ def create_app():
             raise HTTPException(502, "GitHub OAuth exchange failed") from None
         with GitHub(token) as github:
             identity = github.user()
-        response = RedirectResponse("/")
+        response = RedirectResponse(cfg.base_path + "/")
         connect_user(db, user, token, identity, response)
         return response
 

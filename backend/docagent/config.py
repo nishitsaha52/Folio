@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -14,6 +15,7 @@ class Settings(BaseSettings):
     env: str = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     public_url: str = "http://localhost:8000"
+    base_path: str = ""
     allowed_hosts: str = "localhost,127.0.0.1,testserver"
     database_url: str = "sqlite:///.data/docagent.db"
     data_dir: Path = Path(".data")
@@ -53,6 +55,21 @@ class Settings(BaseSettings):
     test_image: str = ""
     test_timeout: int = 180
     frontend_dir: Path = Path("frontend/dist")
+
+    @field_validator("base_path")
+    @classmethod
+    def normalize_base_path(cls, value):
+        value = value.strip().rstrip("/")
+        if value and (
+            not re.fullmatch(r"(?:/[A-Za-z0-9._~-]+)+", value)
+            or any(part in {".", ".."} for part in value.split("/"))
+        ):
+            raise ValueError("DOCAGENT_BASE_PATH must be an absolute path prefix such as /folio")
+        return value
+
+    @property
+    def public_app_url(self):
+        return self.public_url.rstrip("/") + self.base_path
 
     @field_validator("log_level", mode="before")
     @classmethod

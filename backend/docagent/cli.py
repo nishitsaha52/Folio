@@ -87,7 +87,8 @@ def main():
             import uvicorn
 
             uvicorn.run("docagent.api:app", host=args.host, port=args.port,
-                        log_level=config.log_level.lower(), access_log=False)
+                        log_level=config.log_level.lower(), access_log=False,
+                        root_path=config.base_path)
         else:
             if args.command == "worker" and args.concurrency < 1:
                 parser.error("--concurrency must be positive")

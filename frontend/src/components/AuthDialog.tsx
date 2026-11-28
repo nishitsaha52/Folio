@@ -1,5 +1,6 @@
 import { Github, LoaderCircle } from "lucide-react";
 import type { Session } from "../types";
+import { appUrl } from "../paths";
 import { Modal } from "./Modal";
 export function AuthDialog({
   session,
@@ -24,7 +25,7 @@ export function AuthDialog({
         storage.
       </p>
       {session?.oauth_enabled && (
-        <a className="primary full" href="/api/auth/github/start">
+        <a className="primary full" href={appUrl("api/auth/github/start")}>
           <Github size={18} /> Continue with GitHub OAuth
         </a>
       )}

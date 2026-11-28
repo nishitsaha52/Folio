@@ -2,6 +2,22 @@
 
 ## Configuration
 
+For a reverse proxy serving Folio under `/folio/`, keep
+`DOCAGENT_PUBLIC_URL=https://wisdom-dev.local` as the browser origin and set
+`DOCAGENT_BASE_PATH=/folio`. Build the Docker image with
+`--build-arg DOCAGENT_BASE_PATH=/folio`, or set the same variable in `.env` before
+`docker compose build`. Vite uses it to build asset URLs and frontend API,
+download, documentation and OAuth links. The backend uses it for the server root
+path, OAuth callback URL and return redirect. The proxy must strip `/folio/`
+before forwarding. Register the GitHub callback as
+`https://wisdom-dev.local/folio/api/auth/github/callback`. An empty base path
+preserves root deployment. Rebuild the frontend whenever the base path changes.
+
+For WSL checkouts under `/mnt/c`, use
+`python3 scripts/build-image.py --base-path /folio --tag docagent:local` if Docker
+fails while reading extended attributes on an ignored cache directory. The helper
+builds from an explicit source archive and verifies the compiled frontend URLs.
+
 Use `.env.example` as a starting point. The application never returns server-side AI keys to the browser. In production inject keys through the deployment secret store rather than a checked-in file. Store a persistent Fernet key in `DOCAGENT_ENCRYPTION_KEY`; losing it makes stored GitHub tokens unreadable. The same key is required by API and worker processes. Development auto-generates a key in `.data/.encryption-key`.
 
 Set `DOCAGENT_PUBLIC_URL` to the exact HTTPS browser origin, and `DOCAGENT_ALLOWED_HOSTS` to its hostname plus `localhost` for container health checks. The reverse proxy must preserve Host, terminate TLS and restrict request size and rate. Do not enable query-string access logs on OAuth callback routes. The supplied server disables access logging. Do not enable SDK debug logging.

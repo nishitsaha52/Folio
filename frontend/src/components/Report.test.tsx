@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Report } from "./Report";
 import { api } from "../api";
 import { job, session, testCase } from "../test/fixtures";
 import type { Job } from "../types";
 
 vi.mock("../api", () => ({ api: vi.fn() }));
+afterEach(() => vi.unstubAllEnvs());
 
 function reportJob(count: number): Job {
   return {
@@ -38,6 +39,26 @@ function reportJob(count: number): Job {
 }
 
 describe("documentation report", () => {
+  it("keeps package downloads under the deployment prefix", () => {
+    vi.stubEnv("BASE_URL", "/folio/");
+    vi.mocked(api).mockImplementation(async (path) =>
+      path.endsWith("/files") ? { files: [] } : [],
+    );
+    render(
+      <Report
+        job={reportJob(1)}
+        session={session}
+        onRefresh={vi.fn()}
+        onError={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Download package" })).toHaveAttribute(
+      "href",
+      "/folio/api/jobs/job-1/download?path=&version=1",
+    );
+  });
+
   it("records case evidence from the tests tab against the current baseline", async () => {
     vi.mocked(api).mockImplementation(async (path) =>
       path.endsWith("/files") ? { files: [] } : [],

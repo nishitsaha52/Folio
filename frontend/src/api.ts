@@ -1,3 +1,5 @@
+import { appUrl } from "./paths";
+
 let csrf = "";
 export function setCsrf(value: string) {
   csrf = value;
@@ -6,7 +8,7 @@ export async function api<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch("/api" + path, {
+  const response = await fetch(appUrl("api" + path), {
     ...options,
     credentials: "same-origin",
     headers: {
